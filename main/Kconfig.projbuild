@@ -1,0 +1,22 @@
+menu "Energy Node Demo"
+
+config ENERGY_WIFI_SSID
+    string "Lab Wi-Fi SSID"
+    default ""
+    help
+        Configure the isolated test access point. Stored in local sdkconfig.
+
+config ENERGY_WIFI_PASSWORD
+    string "Lab Wi-Fi password"
+    default ""
+    help
+        Compile-time lab setting. Never commit sdkconfig or publish a configured binary.
+
+config ENERGY_MQTT_URI
+    string "Lab MQTT broker URI"
+    default ""
+    help
+        Example: mqtt://192.168.1.50:1883. Only plaintext MQTT on an isolated
+        lab LAN is in scope. Do not use a public broker or put credentials here.
+
+endmenu
