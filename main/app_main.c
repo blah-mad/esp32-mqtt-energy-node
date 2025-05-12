@@ -226,7 +226,7 @@ void app_main(void)
                 energy_retry_defer(&wifi_retry, now);
             }
         }
-        (void)energy_node_sample(&telemetry, now);
+        (void)energy_node_capture(&telemetry, now, energy_synthetic_read, NULL);
         (void)energy_node_send(&telemetry, now, publish, mqtt);
         if (now >= next_report_ms) {
             ESP_LOGI(TAG, "queued=%u acked=%" PRIu64 " dropped=%" PRIu64 " missed=%" PRIu64,

@@ -17,6 +17,14 @@ typedef struct {
 } energy_sample_t;
 
 typedef struct {
+    uint16_t power_w;
+    uint32_t voltage_mv;
+} energy_reading_t;
+
+/* Called at most once per sample period; return false for unavailable data. */
+typedef bool (*energy_read_fn)(void *context, uint64_t sequence, energy_reading_t *reading);
+
+typedef struct {
     uint32_t first_ms;
     uint32_t maximum_ms;
     uint32_t window_ms;
@@ -36,6 +44,7 @@ typedef struct {
     uint64_t next_sample_ms;
     uint64_t dropped;
     uint64_t missed_periods;
+    uint64_t sensor_failures;
     uint64_t acknowledged;
     uint32_t boot_id;
     int inflight_id;
@@ -46,7 +55,9 @@ typedef struct {
 typedef int (*energy_publish_fn)(void *context, const char *payload, size_t length);
 
 void energy_node_init(energy_node_t *node, uint32_t boot_id, uint64_t now_ms);
-bool energy_node_sample(energy_node_t *node, uint64_t now_ms);
+bool energy_node_capture(energy_node_t *node, uint64_t now_ms,
+                         energy_read_fn read, void *context);
+bool energy_synthetic_read(void *context, uint64_t sequence, energy_reading_t *reading);
 void energy_node_broker(energy_node_t *node, bool connected);
 bool energy_node_send(energy_node_t *node, uint64_t now_ms, energy_publish_fn publish, void *context);
 bool energy_node_ack(energy_node_t *node, int message_id);

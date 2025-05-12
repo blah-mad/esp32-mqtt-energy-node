@@ -36,7 +36,8 @@ void energy_node_init(energy_node_t *node, uint32_t boot_id, uint64_t now_ms)
     energy_retry_init(&node->publish_retry, 500, 8000);
 }
 
-bool energy_node_sample(energy_node_t *node, uint64_t now_ms)
+bool energy_node_capture(energy_node_t *node, uint64_t now_ms,
+                         energy_read_fn read, void *context)
 {
     if (now_ms < node->next_sample_ms) {
         return false;
@@ -52,13 +53,27 @@ bool energy_node_sample(energy_node_t *node, uint64_t now_ms)
         ++node->dropped;
         return false;
     }
+    energy_reading_t reading = {0};
+    if (!read(context, sequence, &reading)) {
+        ++node->sensor_failures;
+        return false;
+    }
     const size_t tail = (node->front + node->count) % ENERGY_QUEUE_CAPACITY;
     node->queue[tail] = (energy_sample_t){
         .sequence = sequence, .uptime_ms = now_ms,
+        .power_w = reading.power_w, .voltage_mv = reading.voltage_mv,
+    };
+    ++node->count;
+    return true;
+}
+
+bool energy_synthetic_read(void *context, uint64_t sequence, energy_reading_t *reading)
+{
+    (void)context;
+    *reading = (energy_reading_t){
         .power_w = (uint16_t)(95u + (sequence % 55u) * 7u),
         .voltage_mv = (uint32_t)(229000u + (sequence % 13u) * 125u),
     };
-    ++node->count;
     return true;
 }
 
