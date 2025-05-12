@@ -21,7 +21,8 @@ typedef struct {
     uint32_t voltage_mv;
 } energy_reading_t;
 
-/* Called at most once per sample period; return false for unavailable data. */
+/* Called at most once per period; return false for unavailable data.
+ * Voltages over 1,000,000 mV are rejected; 0 is valid when explicitly measured. */
 typedef bool (*energy_read_fn)(void *context, uint64_t sequence, energy_reading_t *reading);
 
 typedef struct {

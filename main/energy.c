@@ -54,7 +54,7 @@ bool energy_node_capture(energy_node_t *node, uint64_t now_ms,
         return false;
     }
     energy_reading_t reading = {0};
-    if (!read(context, sequence, &reading)) {
+    if (!read(context, sequence, &reading) || reading.voltage_mv > 1000000u) {
         ++node->sensor_failures;
         return false;
     }
