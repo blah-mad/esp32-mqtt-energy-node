@@ -40,6 +40,7 @@ static energy_node_t telemetry;
 static energy_retry_t wifi_retry;
 static esp_mqtt_client_handle_t mqtt;
 static bool ip_ready;
+static bool mqtt_link_up;
 static bool wifi_connect_pending;
 static bool wifi_enabled;
 static bool mqtt_started;
@@ -109,6 +110,7 @@ static void handle_event(node_event_t event, uint64_t now)
         break;
     case NODE_GOT_IP:
         ip_ready = true;
+        energy_node_broker(&telemetry, mqtt_link_up);
         wifi_connect_pending = false;
         energy_retry_reset(&wifi_retry);
         if (!mqtt_started) {
@@ -122,10 +124,12 @@ static void handle_event(node_event_t event, uint64_t now)
         energy_node_broker(&telemetry, false);
         break;
     case NODE_MQTT_UP:
+        mqtt_link_up = true;
         energy_node_broker(&telemetry, ip_ready);
         ESP_LOGI(TAG, "MQTT connected. Topic: %s", topic);
         break;
     case NODE_MQTT_DOWN:
+        mqtt_link_up = false;
         energy_node_broker(&telemetry, false);
         break;
     case NODE_MQTT_ACK:
