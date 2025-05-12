@@ -229,9 +229,10 @@ void app_main(void)
         (void)energy_node_capture(&telemetry, now, energy_synthetic_read, NULL);
         (void)energy_node_send(&telemetry, now, publish, mqtt);
         if (now >= next_report_ms) {
-            ESP_LOGI(TAG, "queued=%u acked=%" PRIu64 " dropped=%" PRIu64 " missed=%" PRIu64,
+            ESP_LOGI(TAG, "queued=%u acked=%" PRIu64 " dropped=%" PRIu64
+                     " missed=%" PRIu64 " read_failed=%" PRIu64,
                      (unsigned)telemetry.count, telemetry.acknowledged,
-                     telemetry.dropped, telemetry.missed_periods);
+                     telemetry.dropped, telemetry.missed_periods, telemetry.sensor_failures);
             next_report_ms = now + 30000u;
         }
     }
