@@ -103,10 +103,12 @@ static void handle_event(node_event_t event, uint64_t now)
         wifi_enabled = true;
         break;
     case NODE_WIFI_DOWN:
+        if (wifi_connect_pending || ip_ready) {
+            energy_retry_defer(&wifi_retry, now);
+        }
         wifi_connect_pending = false;
         ip_ready = false;
         energy_node_broker(&telemetry, false);
-        energy_retry_defer(&wifi_retry, now);
         break;
     case NODE_GOT_IP:
         ip_ready = true;
