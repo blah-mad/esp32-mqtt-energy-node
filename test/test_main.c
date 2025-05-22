@@ -140,6 +140,22 @@ static void duplicate_ack_cannot_remove_next_sample(void)
     EXPECT(n.count == 1 && n.queue[n.front].sequence == 2);
 }
 
+
+static void reconnect_does_not_duplicate_outbox_enqueue(void)
+{
+    energy_node_t n; fake_broker_t b = {.result = 7};
+    start_online(&n);
+    EXPECT(energy_node_send(&n, 0, publish_fake, &b));
+    energy_node_broker(&n, false);
+    EXPECT(energy_node_capture(&n, 5000, energy_synthetic_read, NULL));
+    energy_node_broker(&n, true);
+    EXPECT(!energy_node_send(&n, 6000, publish_fake, &b) && b.calls == 1);
+    EXPECT(energy_node_ack(&n, 7));
+    b.result = 8;
+    EXPECT(energy_node_send(&n, 6000, publish_fake, &b));
+    EXPECT(strstr(b.payload, "\"seq\":2,") != NULL);
+}
+
 /* tests */
 
 int main(void)
@@ -153,6 +169,7 @@ int main(void)
     RUN(ring_wrap_keeps_sequence_order);
     RUN(head_remains_until_matching_puback);
     RUN(duplicate_ack_cannot_remove_next_sample);
+    RUN(reconnect_does_not_duplicate_outbox_enqueue);
     /* registry */
     printf("1..%u\n", tests_passed);
     return EXIT_SUCCESS;
