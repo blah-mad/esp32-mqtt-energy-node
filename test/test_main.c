@@ -173,6 +173,17 @@ static void outbox_expiration_replays_identical_payload(void)
     EXPECT(strcmp(b.payload, original) == 0 && energy_node_ack(&n, 4));
 }
 
+
+static void late_puback_can_complete_owned_sample(void)
+{
+    energy_node_t n; fake_broker_t b = {.result = 1};
+    start_online(&n);
+    EXPECT(energy_node_send(&n, 0, publish_fake, &b));
+    energy_node_broker(&n, false);
+    EXPECT(energy_node_ack(&n, 1));
+    EXPECT(n.count == 0 && n.acknowledged == 1 && !n.broker_up);
+}
+
 /* tests */
 
 int main(void)
@@ -188,6 +199,7 @@ int main(void)
     RUN(duplicate_ack_cannot_remove_next_sample);
     RUN(reconnect_does_not_duplicate_outbox_enqueue);
     RUN(outbox_expiration_replays_identical_payload);
+    RUN(late_puback_can_complete_owned_sample);
     /* registry */
     printf("1..%u\n", tests_passed);
     return EXIT_SUCCESS;
