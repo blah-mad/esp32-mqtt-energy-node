@@ -127,6 +127,19 @@ static void head_remains_until_matching_puback(void)
     EXPECT(n.count == 0 && n.acknowledged == 1);
 }
 
+
+static void duplicate_ack_cannot_remove_next_sample(void)
+{
+    energy_node_t n; fake_broker_t b = {.result = 123};
+    start_online(&n);
+    EXPECT(energy_node_capture(&n, 5000, energy_synthetic_read, NULL));
+    EXPECT(energy_node_send(&n, 5000, publish_fake, &b));
+    EXPECT(!energy_node_ack(&n, -1));
+    EXPECT(energy_node_ack(&n, 123));
+    EXPECT(!energy_node_ack(&n, 123));
+    EXPECT(n.count == 1 && n.queue[n.front].sequence == 2);
+}
+
 /* tests */
 
 int main(void)
@@ -139,6 +152,7 @@ int main(void)
     RUN(offline_overflow_drops_newest);
     RUN(ring_wrap_keeps_sequence_order);
     RUN(head_remains_until_matching_puback);
+    RUN(duplicate_ack_cannot_remove_next_sample);
     /* registry */
     printf("1..%u\n", tests_passed);
     return EXIT_SUCCESS;
