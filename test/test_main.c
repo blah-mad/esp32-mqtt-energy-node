@@ -66,6 +66,17 @@ static void sampling_follows_configured_cadence(void)
     EXPECT(n.queue[1].uptime_ms == 5200 && n.dropped == 0);
 }
 
+
+static void skipped_slots_remain_visible(void)
+{
+    energy_node_t n;
+    energy_node_init(&n, 1, 0);
+    EXPECT(energy_node_capture(&n, 16001, energy_synthetic_read, NULL));
+    EXPECT(n.count == 1 && n.missed_periods == 3);
+    EXPECT(n.queue[0].sequence == 4 && n.next_sample_ms == 20000);
+    EXPECT(!energy_node_capture(&n, 16002, energy_synthetic_read, NULL));
+}
+
 /* tests */
 
 int main(void)
@@ -74,6 +85,7 @@ int main(void)
     RUN(fresh_node_is_offline_and_empty);
     RUN(no_publish_without_transport);
     RUN(sampling_follows_configured_cadence);
+    RUN(skipped_slots_remain_visible);
     /* registry */
     printf("1..%u\n", tests_passed);
     return EXIT_SUCCESS;
