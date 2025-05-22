@@ -77,6 +77,20 @@ static void skipped_slots_remain_visible(void)
     EXPECT(!energy_node_capture(&n, 16002, energy_synthetic_read, NULL));
 }
 
+
+static void offline_overflow_drops_newest(void)
+{
+    energy_node_t n;
+    energy_node_init(&n, 1, 0);
+    for (size_t i = 0; i < ENERGY_QUEUE_CAPACITY; ++i) {
+        EXPECT(energy_node_capture(&n, i * ENERGY_SAMPLE_PERIOD_MS, energy_synthetic_read, NULL));
+    }
+    EXPECT(!energy_node_capture(&n, ENERGY_QUEUE_CAPACITY * ENERGY_SAMPLE_PERIOD_MS,
+                                energy_synthetic_read, NULL));
+    EXPECT(n.count == ENERGY_QUEUE_CAPACITY && n.dropped == 1);
+    EXPECT(n.queue[n.front].sequence == 1 && n.next_sequence == ENERGY_QUEUE_CAPACITY + 2);
+}
+
 /* tests */
 
 int main(void)
@@ -86,6 +100,7 @@ int main(void)
     RUN(no_publish_without_transport);
     RUN(sampling_follows_configured_cadence);
     RUN(skipped_slots_remain_visible);
+    RUN(offline_overflow_drops_newest);
     /* registry */
     printf("1..%u\n", tests_passed);
     return EXIT_SUCCESS;
