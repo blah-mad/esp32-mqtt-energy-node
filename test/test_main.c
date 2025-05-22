@@ -200,6 +200,20 @@ static void publish_rejection_uses_capped_backoff(void)
     }
 }
 
+
+static void accepted_publish_resets_backoff(void)
+{
+    energy_node_t n; fake_broker_t b = {.result = -1};
+    start_online(&n);
+    EXPECT(!energy_node_send(&n, 0, publish_fake, &b));
+    EXPECT(!energy_node_send(&n, 500, publish_fake, &b));
+    b.result = 17;
+    EXPECT(energy_node_send(&n, 1500, publish_fake, &b));
+    EXPECT(n.publish_retry.window_ms == 500);
+    EXPECT(energy_node_expire(&n, 17, 1600));
+    EXPECT(n.publish_retry.allowed_at_ms == 2100);
+}
+
 /* tests */
 
 int main(void)
@@ -217,6 +231,7 @@ int main(void)
     RUN(outbox_expiration_replays_identical_payload);
     RUN(late_puback_can_complete_owned_sample);
     RUN(publish_rejection_uses_capped_backoff);
+    RUN(accepted_publish_resets_backoff);
     /* registry */
     printf("1..%u\n", tests_passed);
     return EXIT_SUCCESS;
