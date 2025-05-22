@@ -108,6 +108,25 @@ static void ring_wrap_keeps_sequence_order(void)
     EXPECT(n.front == 0);
 }
 
+static void start_online(energy_node_t *n)
+{
+    energy_node_init(n, 1, 0);
+    energy_node_broker(n, true);
+    EXPECT(energy_node_capture(n, 0, energy_synthetic_read, NULL));
+}
+
+static void head_remains_until_matching_puback(void)
+{
+    energy_node_t n; fake_broker_t b = {.result = 17};
+    start_online(&n);
+    EXPECT(energy_node_send(&n, 0, publish_fake, &b));
+    EXPECT(n.count == 1 && n.inflight_id == 17 && n.acknowledged == 0);
+    EXPECT(!energy_node_send(&n, 100, publish_fake, &b));
+    EXPECT(!energy_node_ack(&n, 16));
+    EXPECT(energy_node_ack(&n, 17));
+    EXPECT(n.count == 0 && n.acknowledged == 1);
+}
+
 /* tests */
 
 int main(void)
@@ -119,6 +138,7 @@ int main(void)
     RUN(skipped_slots_remain_visible);
     RUN(offline_overflow_drops_newest);
     RUN(ring_wrap_keeps_sequence_order);
+    RUN(head_remains_until_matching_puback);
     /* registry */
     printf("1..%u\n", tests_passed);
     return EXIT_SUCCESS;
