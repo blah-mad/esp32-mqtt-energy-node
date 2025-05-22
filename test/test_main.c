@@ -91,6 +91,23 @@ static void offline_overflow_drops_newest(void)
     EXPECT(n.queue[n.front].sequence == 1 && n.next_sequence == ENERGY_QUEUE_CAPACITY + 2);
 }
 
+
+static void ring_wrap_keeps_sequence_order(void)
+{
+    energy_node_t n; fake_broker_t b = {.result = 1};
+    energy_node_init(&n, 1, 0);
+    energy_node_broker(&n, true);
+    for (size_t i = 0; i < ENERGY_QUEUE_CAPACITY * 3; ++i) {
+        const uint64_t now = i * ENERGY_SAMPLE_PERIOD_MS;
+        EXPECT(energy_node_capture(&n, now, energy_synthetic_read, NULL));
+        EXPECT(n.queue[n.front].sequence == i + 1);
+        EXPECT(energy_node_send(&n, now, publish_fake, &b));
+        EXPECT(energy_node_ack(&n, 1));
+    }
+    EXPECT(n.count == 0 && n.acknowledged == ENERGY_QUEUE_CAPACITY * 3);
+    EXPECT(n.front == 0);
+}
+
 /* tests */
 
 int main(void)
@@ -101,6 +118,7 @@ int main(void)
     RUN(sampling_follows_configured_cadence);
     RUN(skipped_slots_remain_visible);
     RUN(offline_overflow_drops_newest);
+    RUN(ring_wrap_keeps_sequence_order);
     /* registry */
     printf("1..%u\n", tests_passed);
     return EXIT_SUCCESS;
