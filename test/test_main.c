@@ -156,6 +156,23 @@ static void reconnect_does_not_duplicate_outbox_enqueue(void)
     EXPECT(strstr(b.payload, "\"seq\":2,") != NULL);
 }
 
+
+static void outbox_expiration_replays_identical_payload(void)
+{
+    energy_node_t n; fake_broker_t b = {.result = 3};
+    char original[sizeof b.payload];
+    start_online(&n);
+    EXPECT(energy_node_send(&n, 0, publish_fake, &b));
+    memcpy(original, b.payload, sizeof original);
+    EXPECT(!energy_node_expire(&n, 4, 1000));
+    EXPECT(energy_node_expire(&n, 3, 1000));
+    EXPECT(!energy_node_ack(&n, 3));
+    EXPECT(!energy_node_send(&n, 1499, publish_fake, &b));
+    b.result = 4;
+    EXPECT(energy_node_send(&n, 1500, publish_fake, &b));
+    EXPECT(strcmp(b.payload, original) == 0 && energy_node_ack(&n, 4));
+}
+
 /* tests */
 
 int main(void)
@@ -170,6 +187,7 @@ int main(void)
     RUN(head_remains_until_matching_puback);
     RUN(duplicate_ack_cannot_remove_next_sample);
     RUN(reconnect_does_not_duplicate_outbox_enqueue);
+    RUN(outbox_expiration_replays_identical_payload);
     /* registry */
     printf("1..%u\n", tests_passed);
     return EXIT_SUCCESS;
