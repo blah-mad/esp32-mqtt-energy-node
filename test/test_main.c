@@ -28,12 +28,38 @@ static void fresh_node_is_offline_and_empty(void)
     EXPECT(node.next_sample_ms == 100u);
 }
 
+typedef struct {
+    int result;
+    unsigned calls;
+    char payload[192];
+} fake_broker_t;
+
+static int publish_fake(void *context, const char *payload, size_t length)
+{
+    fake_broker_t *broker = context;
+    EXPECT(length < sizeof broker->payload);
+    memcpy(broker->payload, payload, length);
+    broker->payload[length] = '\0';
+    ++broker->calls;
+    return broker->result;
+}
+
+static void no_publish_without_transport(void)
+{
+    energy_node_t n; fake_broker_t b = {.result = 1};
+    energy_node_init(&n, 1, 0);
+    EXPECT(energy_node_capture(&n, 0, energy_synthetic_read, NULL));
+    EXPECT(!energy_node_send(&n, 0, publish_fake, &b));
+    EXPECT(n.count == 1 && b.calls == 0);
+}
+
 /* tests */
 
 int main(void)
 {
     puts("TAP version 13");
     RUN(fresh_node_is_offline_and_empty);
+    RUN(no_publish_without_transport);
     /* registry */
     printf("1..%u\n", tests_passed);
     return EXIT_SUCCESS;
