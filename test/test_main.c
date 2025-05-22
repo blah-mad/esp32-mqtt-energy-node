@@ -53,6 +53,19 @@ static void no_publish_without_transport(void)
     EXPECT(n.count == 1 && b.calls == 0);
 }
 
+
+static void sampling_follows_configured_cadence(void)
+{
+    energy_node_t n;
+    energy_node_init(&n, 1, 200);
+    EXPECT(!energy_node_capture(&n, 199, energy_synthetic_read, NULL));
+    EXPECT(energy_node_capture(&n, 200, energy_synthetic_read, NULL));
+    EXPECT(!energy_node_capture(&n, 5199, energy_synthetic_read, NULL));
+    EXPECT(energy_node_capture(&n, 5200, energy_synthetic_read, NULL));
+    EXPECT(n.count == 2 && n.queue[1].sequence == 2);
+    EXPECT(n.queue[1].uptime_ms == 5200 && n.dropped == 0);
+}
+
 /* tests */
 
 int main(void)
@@ -60,6 +73,7 @@ int main(void)
     puts("TAP version 13");
     RUN(fresh_node_is_offline_and_empty);
     RUN(no_publish_without_transport);
+    RUN(sampling_follows_configured_cadence);
     /* registry */
     printf("1..%u\n", tests_passed);
     return EXIT_SUCCESS;
