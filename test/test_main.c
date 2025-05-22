@@ -184,6 +184,22 @@ static void late_puback_can_complete_owned_sample(void)
     EXPECT(n.count == 0 && n.acknowledged == 1 && !n.broker_up);
 }
 
+
+static void publish_rejection_uses_capped_backoff(void)
+{
+    energy_node_t n; fake_broker_t b = {.result = -2};
+    const uint64_t attempts[] = {0, 500, 1500, 3500, 7500, 15500, 23500};
+    start_online(&n);
+    for (size_t i = 0; i < sizeof attempts / sizeof attempts[0]; ++i) {
+        if (i != 0) {
+            EXPECT(!energy_node_send(&n, attempts[i] - 1, publish_fake, &b));
+            EXPECT(b.calls == i);
+        }
+        EXPECT(!energy_node_send(&n, attempts[i], publish_fake, &b));
+        EXPECT(b.calls == i + 1 && n.inflight_id == -1 && n.count == 1);
+    }
+}
+
 /* tests */
 
 int main(void)
@@ -200,6 +216,7 @@ int main(void)
     RUN(reconnect_does_not_duplicate_outbox_enqueue);
     RUN(outbox_expiration_replays_identical_payload);
     RUN(late_puback_can_complete_owned_sample);
+    RUN(publish_rejection_uses_capped_backoff);
     /* registry */
     printf("1..%u\n", tests_passed);
     return EXIT_SUCCESS;
