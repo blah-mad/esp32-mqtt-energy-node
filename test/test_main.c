@@ -214,6 +214,22 @@ static void accepted_publish_resets_backoff(void)
     EXPECT(n.publish_retry.allowed_at_ms == 2100);
 }
 
+static bool unavailable(void *context, uint64_t sequence, energy_reading_t *reading)
+{
+    (void)context; (void)sequence; (void)reading;
+    return false;
+}
+
+static void unavailable_meter_reading_is_not_fabricated(void)
+{
+    energy_node_t n;
+    energy_node_init(&n, 1, 0);
+    EXPECT(!energy_node_capture(&n, 0, unavailable, NULL));
+    EXPECT(n.sensor_failures == 1 && n.count == 0);
+    EXPECT(energy_node_capture(&n, 5000, energy_synthetic_read, NULL));
+    EXPECT(n.queue[n.front].sequence == 2);
+}
+
 /* tests */
 
 int main(void)
@@ -232,6 +248,7 @@ int main(void)
     RUN(late_puback_can_complete_owned_sample);
     RUN(publish_rejection_uses_capped_backoff);
     RUN(accepted_publish_resets_backoff);
+    RUN(unavailable_meter_reading_is_not_fabricated);
     /* registry */
     printf("1..%u\n", tests_passed);
     return EXIT_SUCCESS;
