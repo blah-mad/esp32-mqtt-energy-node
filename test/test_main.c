@@ -252,6 +252,18 @@ static void meter_reading_limits(void)
     EXPECT(n.count == 2 && n.sensor_failures == 1);
 }
 
+
+static void wire_payload_has_stable_names_and_types(void)
+{
+    char payload[192];
+    const energy_sample_t s = {.sequence = 1, .uptime_ms = 5010, .power_w = 23, .voltage_mv = 231000};
+    const char want[] = "{\"schema\":1,\"source\":\"synthetic\",\"boot_id\":\"0000002a\","
+        "\"seq\":1,\"uptime_ms\":5010,\"power_w\":23,\"voltage_mv\":231000}";
+    const int length = energy_format(payload, sizeof payload, 42, &s);
+    EXPECT(length > 0 && (size_t)length == strlen(want));
+    EXPECT(strcmp(payload, want) == 0);
+}
+
 /* tests */
 
 int main(void)
@@ -272,6 +284,7 @@ int main(void)
     RUN(accepted_publish_resets_backoff);
     RUN(unavailable_meter_reading_is_not_fabricated);
     RUN(meter_reading_limits);
+    RUN(wire_payload_has_stable_names_and_types);
     /* registry */
     printf("1..%u\n", tests_passed);
     return EXIT_SUCCESS;
