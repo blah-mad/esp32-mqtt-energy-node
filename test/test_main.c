@@ -230,6 +230,28 @@ static void unavailable_meter_reading_is_not_fabricated(void)
     EXPECT(n.queue[n.front].sequence == 2);
 }
 
+static bool given_reading(void *context, uint64_t sequence, energy_reading_t *reading)
+{
+    (void)sequence;
+    *reading = *(const energy_reading_t *)context;
+    return true;
+}
+
+static void meter_reading_limits(void)
+{
+    energy_node_t n;
+    energy_reading_t r = {.power_w = 0, .voltage_mv = 0};
+    energy_node_init(&n, 1, 0);
+    EXPECT(energy_node_capture(&n, 0, given_reading, &r));
+    EXPECT(n.queue[n.front].power_w == 0 && n.queue[n.front].voltage_mv == 0);
+    r.voltage_mv = 1000000;
+    EXPECT(energy_node_capture(&n, 5000, given_reading, &r));
+    EXPECT(n.queue[1].voltage_mv == 1000000);
+    r.voltage_mv++;
+    EXPECT(!energy_node_capture(&n, 10000, given_reading, &r));
+    EXPECT(n.count == 2 && n.sensor_failures == 1);
+}
+
 /* tests */
 
 int main(void)
@@ -249,6 +271,7 @@ int main(void)
     RUN(publish_rejection_uses_capped_backoff);
     RUN(accepted_publish_resets_backoff);
     RUN(unavailable_meter_reading_is_not_fabricated);
+    RUN(meter_reading_limits);
     /* registry */
     printf("1..%u\n", tests_passed);
     return EXIT_SUCCESS;
