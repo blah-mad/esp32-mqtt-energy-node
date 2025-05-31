@@ -264,6 +264,18 @@ static void wire_payload_has_stable_names_and_types(void)
     EXPECT(strcmp(payload, want) == 0);
 }
 
+
+static void wire_payload_reports_a_small_buffer(void)
+{
+    const energy_sample_t s = {.sequence = UINT64_MAX, .uptime_ms = UINT64_MAX,
+        .power_w = UINT16_MAX, .voltage_mv = UINT32_MAX};
+    char tiny[8], full[192];
+    int total = energy_format(full, sizeof full, UINT32_MAX, &s);
+    EXPECT(total > (int)sizeof tiny && total < (int)sizeof full);
+    EXPECT(energy_format(tiny, sizeof tiny, UINT32_MAX, &s) == total);
+    EXPECT(tiny[sizeof tiny - 1] == '\0');
+}
+
 /* tests */
 
 int main(void)
@@ -285,6 +297,7 @@ int main(void)
     RUN(unavailable_meter_reading_is_not_fabricated);
     RUN(meter_reading_limits);
     RUN(wire_payload_has_stable_names_and_types);
+    RUN(wire_payload_reports_a_small_buffer);
     /* registry */
     printf("1..%u\n", tests_passed);
     return EXIT_SUCCESS;
