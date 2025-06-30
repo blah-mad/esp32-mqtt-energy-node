@@ -19,4 +19,12 @@ config ENERGY_MQTT_URI
         Example: mqtt://192.168.1.50:1883. Only plaintext MQTT on an isolated
         lab LAN is in scope. Do not use a public broker or put credentials here.
 
+config ENERGY_SAMPLE_INTERVAL_MS
+    int "Sample interval (milliseconds)"
+    range 1000 60000
+    default 5000
+    help
+        A 32-slot memory buffer retains older samples for this many milliseconds
+        times 32. Faster intervals will fill the queue sooner during an outage.
+
 endmenu

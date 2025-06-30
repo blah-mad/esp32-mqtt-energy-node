@@ -21,7 +21,7 @@ bool lab_broker_uri_valid(const char *uri)
             }
             octets[i] = octets[i] * 10u + (uint32_t)(*p++ - '0');
         }
-        if (p == start || octets[i] > 255u || *p++ != (i == 3 ? ':' : '.')) {
+        if (p == start || (p - start > 1 && *start == '0') || octets[i] > 255u || *p++ != (i == 3 ? ':' : '.')) {
             return false;
         }
     }
@@ -39,7 +39,8 @@ bool lab_broker_uri_valid(const char *uri)
         }
         port = port * 10u + (uint32_t)(*p++ - '0');
     }
-    return p != start && *p == '\0' && port >= 1u && port <= 65535u;
+    return p != start && (p - start == 1 || *start != '0') && *p == '\0' &&
+        port >= 1u && port <= 65535u;
 }
 
 bool lab_node_identity(char *id, size_t size, const uint8_t mac[6])

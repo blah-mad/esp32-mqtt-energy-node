@@ -1,0 +1,5 @@
+# Lab LAN only. Replace the example address with your broker's actual private IPv4.
+# Do not bind to every interface, open an Internet firewall port, or forward this port.
+listener 1883 192.168.1.50
+allow_anonymous true
+persistence false

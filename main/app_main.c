@@ -194,7 +194,7 @@ void app_main(void)
         abort();
     }
     ESP_ERROR_CHECK(esp_mqtt_client_register_event(mqtt, ESP_EVENT_ANY_ID, mqtt_event, NULL));
-    energy_node_init(&telemetry, esp_random(), now_ms());
+    energy_node_init_period(&telemetry, esp_random(), now_ms(), CONFIG_ENERGY_SAMPLE_INTERVAL_MS);
     energy_retry_init(&wifi_retry, 1000, 30000);
     wifi_start();
 

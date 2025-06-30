@@ -9,16 +9,20 @@
 #define ENERGY_QUEUE_CAPACITY 32u
 #define ENERGY_SAMPLE_PERIOD_MS 5000u
 
+typedef enum { ENERGY_SYNTHETIC = 0, ENERGY_METER = 1 } energy_source_t;
+
 typedef struct {
     uint64_t sequence;
     uint64_t uptime_ms;
     uint16_t power_w;
     uint32_t voltage_mv;
+    energy_source_t source;
 } energy_sample_t;
 
 typedef struct {
     uint16_t power_w;
     uint32_t voltage_mv;
+    energy_source_t source;
 } energy_reading_t;
 
 /* Called at most once per period; return false for unavailable data.
@@ -48,6 +52,7 @@ typedef struct {
     uint64_t sensor_failures;
     uint64_t acknowledged;
     uint32_t boot_id;
+    uint32_t sample_period_ms;
     int inflight_id;
     bool broker_up;
     energy_retry_t publish_retry;
@@ -56,6 +61,8 @@ typedef struct {
 typedef int (*energy_publish_fn)(void *context, const char *payload, size_t length);
 
 void energy_node_init(energy_node_t *node, uint32_t boot_id, uint64_t now_ms);
+void energy_node_init_period(energy_node_t *node, uint32_t boot_id, uint64_t now_ms,
+                             uint32_t sample_period_ms);
 bool energy_node_capture(energy_node_t *node, uint64_t now_ms,
                          energy_read_fn read, void *context);
 bool energy_synthetic_read(void *context, uint64_t sequence, energy_reading_t *reading);

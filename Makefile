@@ -21,3 +21,18 @@ $(BUILD_DIR)/test: $(SOURCES) $(HEADERS) | $(BUILD_DIR)
 $(BUILD_DIR)/test-sanitized: $(SOURCES) $(HEADERS) | $(BUILD_DIR)
 	$(CC) $(CPPFLAGS) $(WARNINGS) -O1 -g -fno-omit-frame-pointer \
 		-fsanitize=address,undefined -Imain $(SOURCES) $(LDFLAGS) -o $@
+
+.PHONY: demo
+demo: $(BUILD_DIR)/offline-demo
+	@./$(BUILD_DIR)/offline-demo
+
+$(BUILD_DIR)/offline-demo: main/energy.c tools/offline_demo.c main/energy.h | $(BUILD_DIR)
+	@$(CC) $(CPPFLAGS) $(CFLAGS) $(WARNINGS) -Imain main/energy.c tools/offline_demo.c $(LDFLAGS) -o $@
+
+.PHONY: ubsan
+ubsan: $(BUILD_DIR)/test-ubsan
+	./$(BUILD_DIR)/test-ubsan
+
+$(BUILD_DIR)/test-ubsan: $(SOURCES) $(HEADERS) | $(BUILD_DIR)
+	$(CC) $(CPPFLAGS) $(WARNINGS) -O1 -g -fno-omit-frame-pointer \
+		-fsanitize=undefined -Imain $(SOURCES) $(LDFLAGS) -o $@

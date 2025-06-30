@@ -276,6 +276,106 @@ static void wire_payload_reports_a_small_buffer(void)
     EXPECT(tiny[sizeof tiny - 1] == '\0');
 }
 
+
+static void retry_deadline_saturates(void)
+{
+    energy_retry_t r;
+    energy_retry_init(&r, UINT32_MAX / 2 + 1, UINT32_MAX);
+    EXPECT(energy_retry_ready(&r, 0));
+    energy_retry_defer(&r, UINT64_MAX - 8);
+    EXPECT(r.window_ms == UINT32_MAX && r.allowed_at_ms == UINT64_MAX);
+    EXPECT(!energy_retry_ready(&r, UINT64_MAX - 1));
+    EXPECT(energy_retry_ready(&r, UINT64_MAX));
+    energy_retry_reset(&r);
+    EXPECT(r.allowed_at_ms == 0 && r.window_ms == r.first_ms);
+}
+
+
+static void private_broker_addresses_pass(void)
+{
+    EXPECT(lab_broker_uri_valid("mqtt://10.0.0.2:1"));
+    EXPECT(lab_broker_uri_valid("mqtt://172.16.0.2:1883"));
+    EXPECT(lab_broker_uri_valid("mqtt://172.31.255.2:65535"));
+    EXPECT(lab_broker_uri_valid("mqtt://192.168.2.2:1883"));
+}
+
+
+static void broker_parser_rejects_unsafe_forms(void)
+{
+    const char *bad[] = {NULL, "", "mqtt://8.8.8.8:1883", "mqtt://172.32.0.1:1883",
+        "mqtt://172.15.0.1:1883", "mqtt://localhost:1883", "mqtts://10.0.0.1:8883",
+        "mqtt://[fe80::1]:1883", "mqtt://me:pw@10.0.0.1:1883", "mqtt://10.0.0.1:1883/foo",
+        "mqtt://10.0.0.1:0", "mqtt://10.0.0.1:65536", "mqtt://10.0.0.1:999999",
+        "mqtt://10.0.256.1:1883", "mqtt://10.0..1:1883", "mqtt://10.0.0.1:",
+        "mqtt://010.0.0.1:1883", "mqtt://10.00.0.1:1883", "mqtt://10.0.0.1:01883",
+        "mqtt://10.0.0.1:1883?x=1", "mqtt://10.0.0.1", "mqtt://10.0.0.1: 1883",
+        "mqtt://10.0.0.1:1883\n"};
+    for (size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i) {
+        EXPECT(!lab_broker_uri_valid(bad[i]));
+    }
+}
+
+
+static void topic_is_bounded_and_deterministic(void)
+{
+    char topic[ENERGY_NODE_TOPIC_LENGTH];
+    char id[ENERGY_NODE_ID_LENGTH + 1];
+    const uint8_t mac[6] = {0x00, 0x01, 0x2a, 0xbb, 0xcc, 0xfe};
+    EXPECT(lab_node_identity(id, sizeof id, mac));
+    EXPECT(strcmp(id, "00012abbccfe") == 0);
+    EXPECT(lab_telemetry_topic(topic, sizeof topic, id));
+    EXPECT(strcmp(topic, "demo/energy/00012abbccfe/telemetry") == 0);
+    EXPECT(!lab_telemetry_topic(topic, sizeof topic, "00012a+bc#fe"));
+    EXPECT(!lab_telemetry_topic(topic, 1, id));
+    EXPECT(!lab_node_identity(id, 1, mac));
+}
+
+
+static void long_offline_period_drains_fifo_in_order(void)
+{
+    energy_node_t n; fake_broker_t b = {.result = 5};
+    energy_node_init(&n, 1, 0);
+    for (uint64_t i = 0; i < 40; ++i) {
+        bool enqueued = energy_node_capture(&n, i * ENERGY_SAMPLE_PERIOD_MS, energy_synthetic_read, NULL);
+        EXPECT(enqueued == (i < ENERGY_QUEUE_CAPACITY));
+    }
+    EXPECT(n.count == ENERGY_QUEUE_CAPACITY && n.dropped == 8);
+    energy_node_broker(&n, true);
+    for (uint64_t i = 1; i <= ENERGY_QUEUE_CAPACITY; ++i) {
+        EXPECT(n.queue[n.front].sequence == i);
+        EXPECT(energy_node_send(&n, 40 * ENERGY_SAMPLE_PERIOD_MS, publish_fake, &b));
+        EXPECT(energy_node_ack(&n, b.result));
+    }
+    EXPECT(n.count == 0 && n.acknowledged == ENERGY_QUEUE_CAPACITY);
+    EXPECT(energy_node_capture(&n, 40 * ENERGY_SAMPLE_PERIOD_MS, energy_synthetic_read, NULL));
+    EXPECT(n.queue[n.front].sequence == 41);
+}
+
+static void meter_source_is_not_mislabeled(void)
+{
+    energy_node_t n; fake_broker_t b = {.result = 9};
+    energy_reading_t r = {.power_w = 800, .voltage_mv = 230000, .source = ENERGY_METER};
+    energy_node_init(&n, 1, 0);
+    energy_node_broker(&n, true);
+    EXPECT(energy_node_capture(&n, 0, given_reading, &r));
+    EXPECT(energy_node_send(&n, 0, publish_fake, &b));
+    EXPECT(strstr(b.payload, "\"source\":\"meter\"") != NULL);
+    r.source = (energy_source_t)42;
+    EXPECT(!energy_node_capture(&n, 5000, given_reading, &r));
+    EXPECT(n.sensor_failures == 1 && n.count == 1);
+}
+static void custom_period_preserves_sequence_gaps(void)
+{
+    energy_node_t n;
+    energy_node_init_period(&n, 1, 7, 2500);
+    EXPECT(energy_node_capture(&n, 7, energy_synthetic_read, NULL));
+    EXPECT(!energy_node_capture(&n, 2506, energy_synthetic_read, NULL));
+    EXPECT(energy_node_capture(&n, 7508, energy_synthetic_read, NULL));
+    EXPECT(n.missed_periods == 2 && n.queue[1].sequence == 4);
+    EXPECT(n.next_sample_ms == 10007);
+    energy_node_init_period(&n, 1, 0, 0);
+    EXPECT(n.sample_period_ms == ENERGY_SAMPLE_PERIOD_MS);
+}
 /* tests */
 
 int main(void)
@@ -298,6 +398,13 @@ int main(void)
     RUN(meter_reading_limits);
     RUN(wire_payload_has_stable_names_and_types);
     RUN(wire_payload_reports_a_small_buffer);
+    RUN(retry_deadline_saturates);
+    RUN(private_broker_addresses_pass);
+    RUN(broker_parser_rejects_unsafe_forms);
+    RUN(topic_is_bounded_and_deterministic);
+    RUN(long_offline_period_drains_fifo_in_order);
+    RUN(meter_source_is_not_mislabeled);
+    RUN(custom_period_preserves_sequence_gaps);
     /* registry */
     printf("1..%u\n", tests_passed);
     return EXIT_SUCCESS;
